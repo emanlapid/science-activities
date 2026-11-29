@@ -817,8 +817,8 @@ function drawRoomScene(cfg,dt){
   drawEye(G.eyeA.x,G.eyeA.y,cfg.eyeA,0,1);
   drawEye(G.eyeB.x,G.eyeB.y,cfg.eyeB,0,-1);
   /* Clearly label off lamps even when an object is indirectly lit. */
-  pill(L.a<=0?'Lamp off':(L.a<100?'Lamp dim':'Lamp on'),G.lampA.x,G.lampA.y-20,10,'rgba(22,14,36,.85)','#fff',5);
-  if(cfg.kind!=='window')pill(L.b<=0?'Lamp off':(L.b<100?'Lamp dim':'Lamp on'),G.lampB.x,G.lampB.y-20,10,'rgba(22,14,36,.85)','#fff',5);
+  pill(L.a<=0?'Lamp off':(L.a<100?'Lamp dim':'Lamp on'),G.lampA.x+54,G.lampA.y-20,10,'rgba(22,14,36,.85)','#fff',5);
+  if(cfg.kind!=='window')pill(L.b<=0?'Lamp off':(L.b<100?'Lamp dim':'Lamp on'),G.lampB.x-54,G.lampB.y-20,10,'rgba(22,14,36,.85)','#fff',5);
   if(L.a===0&&I.a>0)pill('Light from other side',G.figA.x-16,210,10,'rgba(22,14,36,.88)','#c9eedd',6);
   if(L.b===0&&I.b>0)pill('Light from other side',G.figB.x+16,210,10,'rgba(22,14,36,.88)','#c9eedd',6);
   /* labels */
