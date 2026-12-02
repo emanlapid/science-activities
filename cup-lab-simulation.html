@@ -136,13 +136,13 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
             <li><b>3</b><span>Write what you see on your worksheet.</span></li>
           </ol>
           <a href="index.html" style="display:inline-block;margin-bottom:8px;color:#162f5e;font-size:13px;font-weight:700">← All virtual labs</a>
-          <p class="note" style="margin:0 0 10px">Temperatures and readings are simulated. Visible mist represents tiny liquid droplets, not invisible water vapor.</p><div class="row"><button class="btn pri big" id="introGo" type="button">Start</button><button class="btn" id="introSpk" type="button">Read aloud</button></div>
+          <p class="note" style="margin:0 0 10px">Temperatures are modeled, not measured. Each cup starts with 400 mL of water. Visible mist represents tiny liquid droplets, not invisible water vapor.</p><div class="row"><button class="btn pri big" id="introGo" type="button">Start</button><button class="btn" id="introSpk" type="button">Read aloud</button></div>
         </div>
       </div>
     </div>
     <aside id="panel"></aside>
   </div>
-<div id="navHelpOverlay" hidden><section class="navHelpCard" role="dialog" aria-modal="true" aria-labelledby="navHelpTitle"><h2 id="navHelpTitle">Cup Lab — Help</h2><p>Compare cups using the same starting water temperature. Change one feature at a time. Use Play and the notebook to record model readings.</p><h3>Science behind the model</h3><p>Thermal energy transfers from warmer objects to cooler objects. Heat can travel through cup walls, moving air or water, and radiation. Lids reduce transfer through the top; air gaps or insulating materials reduce transfer through walls.</p><h3>About the simulation</h3><p>The thermal camera shows estimated surface temperature in false colors, not visible light. Material coefficients, wall thicknesses and sunlight are illustrative. The freezer model stops liquid water at 0°C; it does not simulate freezing or the energy released during freezing. Visible mist is liquid droplets; water vapor is invisible.</p><p><a href="https://openstax.org/books/physics/pages/11-2-heat-specific-heat-and-heat-transfer" target="_blank" rel="noopener noreferrer">Science reference (OpenStax)</a></p><div class="navHelpActions"><button id="navRead" type="button">Read aloud</button><button id="sndBtn" type="button" aria-pressed="true"></button><button id="navClose" type="button">Close</button></div></section></div>
+<div id="navHelpOverlay" hidden><section class="navHelpCard" role="dialog" aria-modal="true" aria-labelledby="navHelpTitle"><h2 id="navHelpTitle">Cup Lab — Help</h2><p>Compare cups using the same starting water temperature and volume. Change one feature at a time. The Cold Cup Test compares two lidded plastic cups with straws, changing the number of walls. The lid and wall investigation isolates each feature. The Hot Water Test repeats the same four setups with warm water. Use Play and the notebook to record model readings.</p><h3>Science behind the model</h3><p>Thermal energy transfers from warmer objects to cooler objects. Heat can travel through cup walls, moving air or water, and radiation. Lids reduce transfer through the top; air gaps or insulating materials reduce transfer through walls.</p><h3>About the simulation</h3><p>The thermal camera shows estimated surface temperature in false colors, not visible light. Every filled cup starts with 400 mL of water in a representative 16-fluid-ounce cup. Cold water starts at 6°C and hot water at 52°C (within the curriculum’s 49–55°C range). Lesson 1 readings: 1, 10, 20, 30 min. Lesson 2 readings: 1, 5, 10, 15 min. Lesson 3 readings: 1, 3, 6, 9, 12, 15 min. Free build runs up to 30 min. Foam and Sandbox are optional extensions. The straw opening permits a small amount of vapor exchange; the straw effect is approximate. Double walls contain an insulating air gap, not a vacuum. The model estimates heat transfer through the walls and top, evaporation, condensation, and sunlight absorbed by the outside wall. Water freezes and melts near 0°C; the ice percentage shows how much is frozen. Room humidity is 50%; the freezer is −18°C. The thermal camera displays estimated surface temperatures, not actual infrared readings (shiny metal and foil can reflect infrared radiation). Cup dimensions, airflow, humidity and sunlight are representative assumptions, not measured data. Guided tests are adapted from OpenSciEd Unit 6.2 Teacher Edition (January 27, 2025), Lessons 1–3. Readings are predictions of the model, not copied experimental measurements. Different materials can give similar results: wall thickness, surface finish and surrounding air matter too. An uncovered cup may eventually become slightly cooler than the surrounding air because of evaporation. Ice shown in cutaway is schematic; actual ice can form along the walls and surface. Visible mist is liquid droplets; water vapor is invisible.</p><p><a href="https://openstax.org/books/physics/pages/11-2-heat-specific-heat-and-heat-transfer" target="_blank" rel="noopener noreferrer">Science reference (OpenStax)</a> · <a href="https://openscied.org/instructional-materials/6-2-thermal-energy/" target="_blank" rel="noopener noreferrer">OpenSciEd Unit 6.2</a></p><div class="navHelpActions"><button id="navRead" type="button">Read aloud</button><button id="sndBtn" type="button" aria-pressed="true"></button><button id="navClose" type="button">Close</button></div></section></div>
 </div>
 
 <script>
@@ -250,19 +250,76 @@ function speak(t){
    ===================================================================== */
 var MATNAME={ plastic:'Plastic', paper:'Paper', foam:'Foam', metal:'Metal' };
 var GEOM={ plastic:{H:122,rt:45,rb:31}, paper:{H:118,rt:44,rb:30}, foam:{H:114,rt:43,rb:30}, metal:{H:126,rt:41,rb:34} };
-var MAT_F={ plastic:1.0, paper:0.80, foam:0.40, metal:1.35 };
-var WALL_F={ plastic:[1,0.55], paper:[1,0.70], foam:[1,0.80], metal:[1,0.12] };
-var SURF_F={ plastic:[0.12,0.45], paper:[0.28,0.55], foam:[0.55,0.72], metal:[0.05,0.93] };
-var ABSORB={ plastic:0.45, paper:0.30, foam:0.25, metal:0.12, foil:0.06, white:0.22, black:0.92 };
-var T_COLD=6, T_HOT=60, T_ROOM=22;
-function rateOf(cfg){
-  return (1/40)*(0.68*MAT_F[cfg.mat]*WALL_F[cfg.mat][cfg.walls-1]+0.32*(cfg.lid?0.20:1));
-}
+/* Energy-balance model. All cups start with 400 mL water; dimensions are
+   representative of a 16-fl-oz cup, not measured. Time is simulated minutes, power is watts.
+   Wetted wall and base area ~250 cm², exposed water area ~52 cm².
+   Thermal resistances: inside film + solid wall(s) + air gap + outside film.
+   Double walls are sealed air gaps, NOT vacuum flasks. */
+var MATERIAL={plastic:{k:.20,d:.0012,e:.92},paper:{k:.08,d:.0009,e:.90},foam:{k:.033,d:.004,e:.92},metal:{k:15,d:.0005,e:.55}};
+var ABSORB={ plastic:.45, paper:.30, foam:.25, metal:.12, foil:.06, white:.22, black:.92 };
+var T_COLD=6, T_HOT=52, T_ROOM=22, WATER_MASS=.400, CP_W=4186, CP_I=2100, LF=334000;
+var A_WALL=.025, A_TOP=.0052, A_SUN=.007, SIGMA=5.670374419e-8;
+var ROOM_ENV={amb:T_ROOM,zone:'bench',rh:.50};
 function startTemp(cfg){ return cfg.liquid==='hot'?T_HOT:(cfg.liquid==='cold'?T_COLD:T_ROOM); }
-function tempAt(cfg,t,amb){ var a=(amb===undefined)?T_ROOM:amb; return a+(startTemp(cfg)-a)*Math.exp(-rateOf(cfg)*t); }
-function surfaceTemp(cfg,T0,amb){ return T0+(amb-T0)*SURF_F[cfg.mat][cfg.walls-1]; }
 function absorbOf(cfg){ return (cfg.wrap&&cfg.wrap!=='none')?ABSORB[cfg.wrap]:ABSORB[cfg.mat]; }
-function describe(cfg){ return MATNAME[cfg.mat]+', '+(cfg.walls===2?'double wall':'single wall')+(cfg.lid?', lid':', no lid')+(cfg.wrap&&cfg.wrap!=='none'?', '+cfg.wrap+' wrap':'')+(cfg.liquid?'':', empty'); }
+function humidity(env){ return env.rh===undefined?.50:env.rh; }
+function satDensity(t){ var p=610.94*Math.exp(17.625*t/(t+243.04)); return p/(461.5*(t+273.15)); }
+function dewPoint(env){ var v=Math.log(humidity(env))+17.625*env.amb/(243.04+env.amb); return 243.04*v/(17.625-v); }
+function emissivity(cfg){ return cfg.wrap==='foil'?.08:(cfg.wrap&&cfg.wrap!=='none'?.94:MATERIAL[cfg.mat].e); }
+function radCoeff(t,a,e){ var x=t+273.15,y=a+273.15; return e*SIGMA*(x+y)*(x*x+y*y); }
+function wallState(cfg,t,env){
+  var m=MATERIAL[cfg.mat], a=env.amb, hAir=(env.zone==='freezer'?12:env.zone==='fridge'?9:8),
+      /* A 4 mm air gap includes radiation and thermal bridges; wraps are thin. */
+      rIn=1/100+m.d/m.k+(cfg.walls===2?m.d/m.k+.095:0)+(cfg.wrap==='black'||cfg.wrap==='white'?.0008:0),
+      sun=(env.zone==='window'||env.sun)?450*A_SUN*absorbOf(cfg)/A_WALL:0,
+      ts=a, q=0, hOut, cond, i;
+  for(i=0;i<5;i++){
+    hOut=hAir+radCoeff(ts,a,emissivity(cfg));
+    /* Condensation on the outer wall releases latent heat there. */
+    cond=ts>0?2450000*(hAir/1200)*Math.max(0,humidity(env)*satDensity(a)-satDensity(ts)):0;
+    ts=(t/rIn+hOut*a+sun+cond)/(1/rIn+hOut);
+  }
+  q=A_WALL*(ts-t)/rIn;
+  return {surface:ts,power:q};
+}
+function surfaceTemp(cfg,t,env){ return wallState(cfg,t,typeof env==='number'?{amb:env}:env).surface; }
+function lidSurface(cfg,t,env){ var h=8+radCoeff(t,env.amb,.92); return (t/0.18+h*env.amb)/(1/0.18+h); }
+/* Specific enthalpy relative to liquid water at 0 C: freezing/melting
+   releases/absorbs 334 kJ/kg without changing the temperature. */
+function decodeThermal(q){
+  if(q.energy>=0){ q.T=q.energy/CP_W; q.ice=0; }
+  else if(q.energy>=-LF){ q.T=0; q.ice=-q.energy/LF; }
+  else { q.T=(q.energy+LF)/CP_I; q.ice=1; }
+}
+function resetThermal(q){ q.mass=WATER_MASS; q.energy=CP_W*startTemp(q.cfg); q.ice=0; q.T=startTemp(q.cfg); }
+function advanceThermal(q,env,minutes){
+  if(!q.cfg.liquid||minutes<=0)return;
+  var t=q.T,a=env.amb,sec=minutes*60, lid=q.cfg.lid,
+      hTop=(env.zone==='freezer'?9:env.zone==='fridge'?7:5)+radCoeff(t,a,.96),
+      top=A_TOP*(a-t)/(1/hTop+(lid?.18:0)),
+      /* Vapor exchange is smaller under a lid; warm water evaporates faster.
+         For ice, sublimation is omitted at this classroom time scale. */
+      vapor=A_TOP*(lid?(q.cfg.straw?.065:.025):1)*.0035*(satDensity(t)-humidity(env)*satDensity(a))*(1-q.ice),
+      latent=2450000*vapor,
+      power=wallState(q.cfg,t,env).power+top-latent,
+      massNew=Math.max(.10,q.mass-vapor*sec);
+  q.energy+=power*sec/q.mass;
+  q.mass=massNew;
+  decodeThermal(q);
+}
+/* Cache the repeatable test bench curves so graph scrubbing remains instant. */
+var BENCH_CACHE=Object.create(null), BENCH_DT=.05;
+function tempAt(cfg,t,amb){
+  var a=amb===undefined?T_ROOM:amb,key=[cfg.mat,cfg.walls,cfg.lid,cfg.liquid,cfg.wrap,cfg.straw,a].join('|'),curve=BENCH_CACHE[key],i,n,f;
+  if(!curve){
+    var q={cfg:cfg}; resetThermal(q); curve=[q.T];
+    for(i=1;i<=600;i++){advanceThermal(q,{amb:a,zone:'bench',rh:.50},BENCH_DT);curve.push(q.T);}
+    BENCH_CACHE[key]=curve;
+  }
+  n=clamp(t/BENCH_DT,0,600); i=Math.floor(n); f=n-i;
+  return i===600?curve[600]:lerp(curve[i],curve[i+1],f);
+}
+function describe(cfg){ return MATNAME[cfg.mat]+', '+(cfg.walls===2?'double wall':'single wall')+(cfg.lid?', lid':', no lid')+(cfg.straw?', straw':'')+(cfg.wrap&&cfg.wrap!=='none'?', '+cfg.wrap+' wrap':'')+(cfg.liquid?'':', empty'); }
 
 /* =====================================================================
    TEXTURES
@@ -295,31 +352,34 @@ function buildTextures(){
 var S, CL, BENCH, SAND, PR={};
 var COLORS=['#23458c','#e09a00','#2f8f4e','#c23b3b','#7a4fb5','#0f8f94','#8a5a2b','#d1578a','#5a6b7a'];
 var PRESETS={
-  p1:{ name:'Lesson 1: Regular vs. fancy', liquid:'cold', n:2,
-       cups:[{mat:'plastic',walls:1,lid:false},{mat:'plastic',walls:2,lid:true}],
+  p1:{ name:'Lesson 1: Cold Cup Test', liquid:'cold', n:2, times:[1,10,20,30],
+       cups:[{mat:'plastic',walls:1,lid:true,straw:true},{mat:'plastic',walls:2,lid:true,straw:true}],
        q:'A company says its fancy cup keeps a drink cold longer than a regular cup. Is the claim true?', qs:'Is the fancy cup really better?' },
-  p2:{ name:'Lesson 2: Lids and walls', liquid:'cold', n:4,
+  p2:{ name:'Lesson 2: Lids and walls', liquid:'cold', n:4, times:[1,5,10,15],
        cups:[{mat:'plastic',walls:1,lid:false},{mat:'plastic',walls:1,lid:true},{mat:'plastic',walls:2,lid:false},{mat:'plastic',walls:2,lid:true}],
        q:'Which cup features keep a cold drink cold the longest?', qs:'Which features keep drinks cold?' },
-  p3:{ name:'Lesson 2: Cup materials', liquid:'cold', n:4,
+  p3:{ name:'Lesson 2: Cup materials', liquid:'cold', n:4, times:[1,5,10,15],
        cups:[{mat:'plastic',walls:1,lid:false},{mat:'paper',walls:1,lid:false},{mat:'foam',walls:1,lid:false},{mat:'metal',walls:1,lid:false}],
        q:'Does the material of the cup change how fast a cold drink warms up?', qs:'Does the cup material matter?' },
-  p4:{ name:'Lesson 3: Hot drinks', liquid:'hot', n:4,
-       cups:[{mat:'plastic',walls:1,lid:false},{mat:'plastic',walls:1,lid:true},{mat:'plastic',walls:2,lid:false},{mat:'foam',walls:1,lid:false}],
+  p4:{ name:'Lesson 3: Hot Water Test', liquid:'hot', n:4, times:[1,3,6,9,12,15],
+       cups:[{mat:'plastic',walls:1,lid:false},{mat:'plastic',walls:1,lid:true},{mat:'plastic',walls:2,lid:false},{mat:'plastic',walls:2,lid:true}],
        q:'Do the cup features that keep a drink cold also keep a drink hot?', qs:'Do the same features keep drinks hot?' },
-  p5:{ name:'Free build: design 4 cups', liquid:'cold', n:4, free:true,
+  p5:{ name:'Free build: design 4 cups', liquid:'cold', n:4, free:true, times:[5,10,15,20,25,30],
        cups:[{mat:'plastic',walls:1,lid:false},{mat:'plastic',walls:1,lid:false},{mat:'plastic',walls:1,lid:false},{mat:'plastic',walls:1,lid:false}],
        q:'Build your own cups and test them. Change only one thing at a time.', qs:'Build your own cups. Change one thing.' }
 };
 function newCup(cfg,seed){
-  var o={ cfg:{ mat:cfg.mat, walls:cfg.walls, lid:!!cfg.lid, liquid:(cfg.liquid===undefined?'cold':cfg.liquid), wrap:cfg.wrap||'none' }, fill:0, seed:seed||1, T:0, steam:[], px:0, py:0, hist:null };
-  o.T=startTemp(o.cfg); return o;
+  var o={ cfg:{ mat:cfg.mat, walls:cfg.walls, lid:!!cfg.lid, straw:!!cfg.straw, liquid:(cfg.liquid===undefined?'cold':cfg.liquid), wrap:cfg.wrap||'none' }, fill:0, seed:seed||1, T:0, steam:[], px:0, py:0, hist:null };
+  resetThermal(o); return o;
 }
+function benchTimes(){ return PRESETS[BENCH.preset].times; }
+function benchMax(){ var a=benchTimes(); return a[a.length-1]; }
+function nextBenchTime(t){ return benchTimes().find(function(v){return v>t+1e-6;}) || benchMax(); }
 function loadPreset(id,quiet){
   var p=PRESETS[id], i;
   BENCH={ preset:id, sel:0, stations:[], log:[] };
-  for(i=0;i<p.n;i++){ var c=newCup({mat:p.cups[i].mat,walls:p.cups[i].walls,lid:p.cups[i].lid,liquid:p.liquid},i+3); c.fill=-i*0.18; BENCH.stations.push(c); }
-  CL.bench={ t:0, running:false, speed:1, next:5, stopAt5:true, animTo:null };
+  for(i=0;i<p.n;i++){ var c=newCup({mat:p.cups[i].mat,walls:p.cups[i].walls,lid:p.cups[i].lid,straw:p.cups[i].straw,liquid:p.liquid},i+3); c.fill=-i*0.18; BENCH.stations.push(c); }
+  CL.bench={ t:0, running:false, speed:1, next:p.times[0], stopAt5:true, animTo:null };
   if(!quiet) Snd.pour();
 }
 function newState(){
@@ -350,9 +410,9 @@ function softShadow(x,y,rx,ry,a){
   var g=ctx.createRadialGradient(0,0,rx*.15,0,0,rx*1.55);g.addColorStop(0,'rgba(17,25,32,'+(.34*a)+')');g.addColorStop(.62,'rgba(17,25,32,'+(.18*a)+')');g.addColorStop(1,'rgba(17,25,32,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,rx*1.55,0,6.2832);ctx.fill();ctx.restore();
 }
 
-var IRON=[[0,'#050514'],[12,'#1c1470'],[20,'#6a1b9a'],[28,'#c2185b'],[38,'#f4511e'],[50,'#ffa000'],[60,'#ffe033'],[72,'#ffffff']];
+var IRON=[[-20,'#01020b'],[-10,'#070b37'],[0,'#12104c'],[12,'#1c1470'],[20,'#6a1b9a'],[28,'#c2185b'],[38,'#f4511e'],[50,'#ffa000'],[60,'#ffe033'],[72,'#ffffff']];
 function ironColor(t){
-  var i; t=clamp(t,0,72);
+  var i; t=clamp(t,-20,72);
   for(i=0;i<IRON.length-1;i++){ if(t<=IRON[i+1][0]) return mix(IRON[i][1],IRON[i+1][1],(t-IRON[i][0])/(IRON[i+1][0]-IRON[i][0])); }
   return '#ffffff';
 }
@@ -417,13 +477,13 @@ function drawProbe(x,yt,s,rx,ry,cup,g){
 }
 /* the full cup, drawn at (x, yb) which is the centre of the base. env = {amb, zone} */
 function drawCup(cup,x,yb,s,env,opts){
-  var cfg=cup.cfg, g=geom(cfg.mat,s), yt=yb-g.H, clear=(cfg.mat==='plastic'), see=clear||S.cutaway, filled=!!cfg.liquid, fill=filled?clamp(cup.fill,0,1):0, lvl=yb-g.H*0.78*fill;
-  var surf=surfaceTemp(cfg,cup.T,env.amb), gr, i, cond=0, dbl=(cfg.walls===2), alpha=(S.cutaway&&!clear)?0.30:1, lidShow;
+  var cfg=cup.cfg, g=geom(cfg.mat,s), yt=yb-g.H, clear=(cfg.mat==='plastic'), see=clear||S.cutaway, filled=!!cfg.liquid, fill=filled?clamp(cup.fill,0,1):0, lvl=yb-g.H*0.87*fill;
+  var surf=surfaceTemp(cfg,filled?cup.T:env.amb,env), gr, i, cond=0, dbl=(cfg.walls===2), alpha=(S.cutaway&&!clear)?0.30:1, lidShow;
   opts=opts||{};
   if(!opts.noShadow) softShadow(x,yb+2,g.rb,g.ryB,1);
   if(see){
     var inn=dbl?innerOf(cfg,g,yb,s):{ g:g, yb:yb }, gi=inn.g, ybi=inn.yb;
-    lvl=ybi-gi.H*0.78*fill;
+    lvl=ybi-gi.H*0.87*fill;
     ctx.save(); bodyPath(x,yb,g); ctx.clip();
     gr=ctx.createLinearGradient(x-g.rt,0,x+g.rt,0); gr.addColorStop(0,'rgba(200,215,228,.28)'); gr.addColorStop(.5,'rgba(235,242,248,.16)'); gr.addColorStop(1,'rgba(185,200,215,.30)'); ctx.fillStyle=gr; ctx.fillRect(x-g.rt,yt,2*g.rt,g.H+g.ryB+2);
     if(dbl){ ctx.fillStyle='rgba(255,255,255,.34)'; ctx.fillRect(x-g.rt,yt,2*g.rt,g.H+g.ryB+2); }
@@ -432,9 +492,10 @@ function drawCup(cup,x,yb,s,env,opts){
       ctx.save(); bodyPath(x,ybi,gi); ctx.clip();
       gr=ctx.createLinearGradient(0,lvl,0,ybi); if(cfg.liquid==='hot'){ gr.addColorStop(0,'rgba(211,232,239,.48)'); gr.addColorStop(1,'rgba(138,184,203,.68)'); } else { gr.addColorStop(0,'rgba(211,232,239,.48)'); gr.addColorStop(1,'rgba(138,184,203,.68)'); }
       ctx.fillStyle=gr; ctx.fillRect(x-gi.rt,lvl,2*gi.rt,ybi-lvl+gi.ryB+2);
+      if(cup.ice>0){ var ih=(ybi-lvl)*cup.ice; ctx.fillStyle='rgba(218,239,250,.92)'; ctx.fillRect(x-gi.rt,lvl,2*gi.rt,ih); ctx.strokeStyle='rgba(107,161,187,.75)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x-gi.rt,lvl+ih);ctx.lineTo(x+gi.rt,lvl+ih);ctx.stroke(); }
       var sh=ctx.createLinearGradient(x-gi.rt,0,x+gi.rt,0); sh.addColorStop(0,'rgba(10,30,60,.26)'); sh.addColorStop(.2,'rgba(10,30,60,0)'); sh.addColorStop(.85,'rgba(10,30,60,0)'); sh.addColorStop(1,'rgba(10,30,60,.30)'); ctx.fillStyle=sh; ctx.fillRect(x-gi.rt,lvl,2*gi.rt,ybi-lvl+gi.ryB+2);
       var lr=radiusAt(gi,ybi,lvl), ly=gi.ryT*(lr/gi.rt);
-      ctx.fillStyle=(cfg.liquid==='hot')?'rgba(216,239,246,.78)':'rgba(216,239,246,.78)'; ctx.beginPath(); ctx.ellipse(x,lvl,lr,ly,0,0,6.2832); ctx.fill();
+      ctx.fillStyle=cup.ice>0?'rgba(235,247,255,.95)':'rgba(216,239,246,.78)'; ctx.beginPath(); ctx.ellipse(x,lvl,lr,ly,0,0,6.2832); ctx.fill();
       ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=1.2; ctx.beginPath(); ctx.ellipse(x,lvl,lr,ly,0,0,6.2832); ctx.stroke();
       ctx.fillStyle='rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(x-lr*.28+Math.sin(T*1.5)*lr*.04,lvl-ly*.2,lr*.3,ly*.28,0,0,6.2832); ctx.fill();
       ctx.restore();
@@ -490,24 +551,25 @@ function drawCup(cup,x,yb,s,env,opts){
       var rim=(cfg.mat==='metal')?'#c9d1db':(cfg.mat==='foam'?'#fbfaf6':'#f6f2e9');
       ctx.fillStyle=rim; ctx.beginPath(); ctx.ellipse(x,yt,g.rt,g.ryT,0,0,6.2832); ctx.fill(); ctx.strokeStyle='rgba(60,60,70,.45)'; ctx.lineWidth=1; ctx.stroke();
       var ir=g.rt-((cfg.mat==='foam')?5:3)*s; gr=ctx.createLinearGradient(0,yt-g.ryT,0,yt+g.ryT); gr.addColorStop(0,'#5d636c'); gr.addColorStop(1,'#a5acb5'); ctx.fillStyle=gr; ctx.beginPath(); ctx.ellipse(x,yt+1,ir,g.ryT*(ir/g.rt)-.5,0,0,6.2832); ctx.fill();
-      if(fill>0.01){ ctx.fillStyle=(cfg.liquid==='hot')?'rgba(218,237,241,.86)':'rgba(218,237,241,.86)'; ctx.beginPath(); ctx.ellipse(x,yt+g.ryT*.55,ir*.9,g.ryT*.55,0,0,6.2832); ctx.fill(); ctx.fillStyle='rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(x-ir*.25,yt+g.ryT*.4,ir*.3,g.ryT*.2,0,0,6.2832); ctx.fill(); }
+      if(fill>0.01){ ctx.fillStyle=cup.ice>0?'rgba(235,247,255,.95)':'rgba(218,237,241,.86)'; ctx.beginPath(); ctx.ellipse(x,yt+g.ryT*.55,ir*.9,g.ryT*.55,0,0,6.2832); ctx.fill(); ctx.fillStyle='rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(x-ir*.25,yt+g.ryT*.4,ir*.3,g.ryT*.2,0,0,6.2832); ctx.fill(); }
       if(dbl){ ctx.strokeStyle='rgba(50,55,65,.45)'; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(x,yt,g.rt-4*s,g.ryT-1,0,0,6.2832); ctx.stroke(); }
     }
     ctx.restore();
   }
-  if(filled && (cfg.liquid==='cold'||cup.T<14)){
-    if(env.zone==='freezer'){ drawFrost(cup,x,yb,g,clamp((-surf)/6,0,1)); }
-    else if(env.amb>=14){ cond=clamp((11-surf)/7,0,1); if(!S.cutaway||clear) drawDroplets(cup,x,yb,g,cond,T); }
+  if(filled){
+    if(surf<0 && surf<dewPoint(env)){ drawFrost(cup,x,yb,g,clamp((dewPoint(env)-surf)/7,0,1)); }
+    else if(surf>=0){ cond=clamp((dewPoint(env)-surf)/7,0,1); if(!S.cutaway||clear) drawDroplets(cup,x,yb,g,cond,T); }
   }
   if(lidShow) drawLid(cfg,x,yb,g,s);
+  if(cfg.straw && (fill>.97 || !filled)){ ctx.save(); ctx.lineCap="round"; ctx.strokeStyle="#4a7791"; ctx.lineWidth=6*s; ctx.beginPath(); ctx.moveTo(x-g.rt*.28,yt+2); ctx.lineTo(x-g.rt*.42,yt-32*s); ctx.stroke(); ctx.strokeStyle="#d4eef6"; ctx.lineWidth=3*s; ctx.stroke(); ctx.restore(); }
   if(env.zone==='window') glow(x-g.rt*.5,yb-g.H*.5,g.H*.85,.10,'255,224,150',1.2);
 }
 /* cached bitmap of a cup (and its reflection), so the full drawing only happens when something changes */
 function cupKey(cup,env,s,rh){
-  var cfg=cup.cfg, filled=!!cfg.liquid, fill=filled?clamp(cup.fill,0,1):0, surf=surfaceTemp(cfg,cup.T,env.amb), cond=0, frost=0, drip=0;
-  if(filled && (cfg.liquid==='cold'||cup.T<14)){ if(env.zone==='freezer') frost=Math.round(clamp((-surf)/6,0,1)*6); else if(env.amb>=14) cond=Math.round(clamp((11-surf)/7,0,1)*8); }
+  var cfg=cup.cfg, filled=!!cfg.liquid, fill=filled?clamp(cup.fill,0,1):0, surf=surfaceTemp(cfg,cup.T,env), cond=0, frost=0, drip=0;
+  if(filled){ if(surf<0 && surf<dewPoint(env)) frost=Math.round(clamp((dewPoint(env)-surf)/7,0,1)*6); else if(surf>=0) cond=Math.round(clamp((dewPoint(env)-surf)/7,0,1)*8); }
   if(cond>4) drip=Math.floor(T*1.6)%8;
-  return [cfg.mat,cfg.walls,cfg.lid?1:0,cfg.wrap,cfg.liquid||'none',S.cutaway?1:0,env.zone,Math.round(fill*24),cond,frost,drip,(filled&&fill>0.02&&cfg.mat==='plastic')?Math.floor(T*2)%12:0,Math.round(s*100),rh,cup.seed].join('|');
+  return [cfg.mat,cfg.walls,cfg.lid?1:0,cfg.straw?1:0,cfg.wrap,cfg.liquid||'none',S.cutaway?1:0,env.zone,Math.round(fill*24),cond,frost,Math.round((cup.ice||0)*50),drip,(filled&&fill>0.02&&cfg.mat==='plastic')?Math.floor(T*2)%12:0,Math.round(s*100),rh,cup.seed].join('|');
 }
 function drawCupShiny(cup,x,yb,s,env,dt,rh){
   var g=geom(cup.cfg.mat,s), pad=60, ox0=g.rt+pad, oy0=g.H+60, rw=2*ox0, rhh=g.H+72, key=cupKey(cup,env,s,rh), b=cup._b, oc, ox, rc, rcx, gr, steamL=0;
@@ -526,16 +588,16 @@ function drawCupShiny(cup,x,yb,s,env,dt,rh){
   softShadow(x,yb+2,g.rb,g.ryB,1);
   if(rh>0 && b.rc) ctx.drawImage(b.rc,x-ox0,yb+4,rw,rh);
   ctx.drawImage(b.oc,x-ox0,yb-oy0,rw,rhh);
-  if(cup.cfg.liquid && cup.T>38){ steamL=clamp((cup.T-38)/22,0,1)*(cup.cfg.lid?0.3:1); }
+  if(cup.cfg.liquid && cup.T>38 && !cup.cfg.lid){ steamL=clamp((cup.T-38)/22,0,1); }
   updateSteam(cup,dt,x,yb-g.H-2,steamL); if(cup.steam.length) drawSteam(cup);
 }
 function drawCupThermal(cup,x,yb,s,env){
-  var cfg=cup.cfg, g=geom(cfg.mat,s), yt=yb-g.H, Tc=cfg.liquid?cup.T:env.amb, surf=surfaceTemp(cfg,Tc,env.amb), gr, lidT=(surf+env.amb)/2;
+  var cfg=cup.cfg, g=geom(cfg.mat,s), yt=yb-g.H, Tc=cfg.liquid?cup.T:env.amb, surf=surfaceTemp(cfg,Tc,env), gr, lidT=lidSurface(cfg,Tc,env);
   ctx.save(); bodyPath(x,yb,g); ctx.clip();
   gr=ctx.createLinearGradient(0,yt,0,yb); gr.addColorStop(0,ironColor(lerp(surf,env.amb,0.35))); gr.addColorStop(.22,ironColor(surf)); gr.addColorStop(1,ironColor(surf-0.6)); ctx.fillStyle=gr; ctx.fillRect(x-g.rt,yt-g.ryT,2*g.rt,g.H+g.ryT+g.ryB+2);
   var sh=ctx.createLinearGradient(x-g.rt,0,x+g.rt,0); sh.addColorStop(0,'rgba(0,0,0,.28)'); sh.addColorStop(.4,'rgba(255,255,255,.06)'); sh.addColorStop(1,'rgba(0,0,0,.30)'); ctx.fillStyle=sh; ctx.fillRect(x-g.rt,yt-g.ryT,2*g.rt,g.H+g.ryT+g.ryB+2);
   ctx.restore();
-  ctx.fillStyle=ironColor(cfg.lid?lidT:(Tc*0.6+lerp(surf,env.amb,.4)*0.4)); ctx.beginPath(); ctx.ellipse(x,yt,g.rt+(cfg.lid?3*s:0),g.ryT,0,0,6.2832); ctx.fill();
+  ctx.fillStyle=ironColor(cfg.lid?lidT:(cfg.liquid?Tc:env.amb)); ctx.beginPath(); ctx.ellipse(x,yt,g.rt+(cfg.lid?3*s:0),g.ryT,0,0,6.2832); ctx.fill();
   return surf;
 }
 /* a glass pitcher (cold) or steel kettle (hot) that tilts and pours into the cup */
@@ -558,7 +620,7 @@ function pourBody(liquid){
   }
 }
 function drawPour(cup,x,yb,s){
-  var g=geom(cup.cfg.mat,s), fill=clamp(cup.fill,0,1), topY=yb-g.H, lvl=(cup.cfg.walls===2?(yb-9*s)-(g.H-9*s)*0.78*fill:yb-g.H*0.78*fill), px=x+46, py=topY-86, tilt=-0.55-0.06*Math.sin(T*5), i, sx, sy, yy, xx, wob, a=Math.min(1,fill*8)*Math.min(1,(1-fill)*8+0.2), hot=(cup.cfg.liquid==='hot');
+  var g=geom(cup.cfg.mat,s), fill=clamp(cup.fill,0,1), topY=yb-g.H, lvl=(cup.cfg.walls===2?(yb-9*s)-(g.H-9*s)*0.87*fill:yb-g.H*0.87*fill), px=x+46, py=topY-86, tilt=-0.55-0.06*Math.sin(T*5), i, sx, sy, yy, xx, wob, a=Math.min(1,fill*8)*Math.min(1,(1-fill)*8+0.2), hot=(cup.cfg.liquid==='hot');
   ctx.save(); ctx.globalAlpha=Math.min(1,a+0.2); ctx.translate(px,py); ctx.rotate(tilt); pourBody(cup.cfg.liquid); ctx.restore();
   sx=x+7; sy=topY-104; ctx.lineCap='round';
   for(i=0;i<2;i++){
@@ -645,7 +707,7 @@ function plotGraph(c,x,y,w,hh,series,o){
   c.restore();
 }
 function benchSeries(){
-  var B=BENCH, t=CL.bench.t, out=[], i, k, pts;
+  var B=BENCH, t=Math.round(CL.bench.t*10)/10, out=[], i, k, pts;
   for(i=0;i<B.stations.length;i++){
     pts=[]; for(k=0;k<=t+0.0001;k+=0.5) pts.push([k,tempAt(B.stations[i].cfg,k,T_ROOM)]); if(t%0.5>0.0001) pts.push([t,tempAt(B.stations[i].cfg,t,T_ROOM)]);
     out.push({ pts:pts, color:COLORS[i], w:(i===B.sel)?3.4:2.4 });
@@ -656,18 +718,19 @@ function drawBench(dt){
   var B=BENCH, p=PRESETS[B.preset], n=B.stations.length, i, pos, cup, env={ amb:T_ROOM, zone:'bench' }, hot=B.stations.some(function(c){return c.cfg.liquid==='hot';}), t=CL.bench.t, gp;
   layer(0,staticBench);
   if(!LITE) lightShafts();
-  var xm=Math.max(20,Math.ceil(t/5)*5);
+  var xm=benchMax();
   if(!S.table){
-    plotGraph(ctx,26,52,436,188,benchSeries(),{ xmax:xm, xstep:5, ymin:hot?20:0, ymax:hot?65:28, ystep:hot?5:4, title:'Drink temperature', left:46, top:22, bottom:32, fs:11 });
+    plotGraph(ctx,26,52,436,188,benchSeries(),{ xmax:xm, xstep:benchMax()===15?3:5, ymin:hot?20:0, ymax:hot?55:28, ystep:hot?5:4, title:'Drink temperature', left:46, top:22, bottom:32, fs:11 });
     for(i=0;i<n;i++){ ctx.fillStyle=COLORS[i]; ctx.fillRect(342+i*32,57,10,10); ctx.fillStyle='#14213d'; ctx.font='bold 11px '+FONT; ctx.textAlign='left'; ctx.fillText(String.fromCharCode(65+i),355+i*32,66); }
   }
   /* wall timer and room sign */
   ctx.fillStyle='#1b1d22'; rrect(488,52,176,84,8); ctx.fill(); ctx.strokeStyle='#555b66'; ctx.lineWidth=2; ctx.stroke();
   var mm=Math.floor(t), ss=Math.floor((t-mm)*60+1e-6), ts=(mm<10?'0':'')+mm+':'+(ss<10?'0':'')+ss;
   ctx.fillStyle=flashT>0?mix('#ff4638','#ffe9a0',flashT):'#ff4638'; ctx.font='bold 46px "Courier New",monospace'; ctx.textAlign='center'; ctx.fillText(ts,576,104); ctx.font='bold 11px '+FONT; ctx.fillStyle='#9aa0ab'; ctx.fillText('MINUTES : SECONDS',576,124);
-  ctx.fillStyle='#fffdf2'; rrect(488,148,176,34,5); ctx.fill(); ctx.strokeStyle='#d9d3b8'; ctx.lineWidth=1; ctx.stroke(); ctx.fillStyle='#14213d'; ctx.font='bold 13px '+FONT; ctx.fillText('Room temperature: 22 °C',576,170);
+  ctx.fillStyle='#fffdf2'; rrect(488,148,176,34,5); ctx.fill(); ctx.strokeStyle='#d9d3b8'; ctx.lineWidth=1; ctx.stroke(); ctx.fillStyle='#14213d'; ctx.font='bold 13px '+FONT; ctx.fillText('Room: 22°C • 50% RH',576,162);ctx.font='11px '+FONT;ctx.fillText('400 mL in each cup',576,176);
   for(i=0;i<n;i++){
-    cup=B.stations[i]; pos=benchPos(i,n); cup.T=tempAt(cup.cfg,t,T_ROOM);
+    cup=B.stations[i]; pos=benchPos(i,n); cup.T=tempAt(cup.cfg,Math.round(t*10)/10,T_ROOM);
+    if(t>0) cup.fill=1;
     if(cup.fill<1){ cup.fill=Math.min(1,cup.fill+dt*0.9); if(cup.fill>=1 && cup.cfg.lid) Snd.lid(); }
     drawCupShiny(cup,pos.x,pos.yb,pos.s,env,dt,LITE?0:72);
     if(cup.fill>0 && cup.fill<1) drawPour(cup,pos.x,pos.yb,pos.s);
@@ -680,7 +743,7 @@ function drawReadout(cup,pos,i){
   var x=pos.x-46, y=462, g;
   g=ctx.createLinearGradient(0,y,0,y+46); g.addColorStop(0,'#5d667a'); g.addColorStop(1,'#2d3345'); ctx.fillStyle=g; rrect(x,y,92,46,7); ctx.fill(); ctx.strokeStyle='#161a26'; ctx.lineWidth=2; ctx.stroke();
   ctx.fillStyle='#0a1d10'; rrect(x+6,y+6,80,26,3); ctx.fill();
-  ctx.fillStyle='#7dff9a'; ctx.font='bold 24px "Courier New",monospace'; ctx.textAlign='right'; ctx.fillText(String(Math.round(cup.T)),x+68,y+28); ctx.font='bold 12px '+FONT; ctx.textAlign='left'; ctx.fillText('°C',x+70,y+28);
+  ctx.fillStyle='#7dff9a'; ctx.font='bold 19px "Courier New",monospace'; ctx.textAlign='right'; ctx.fillText(cup.T.toFixed(1),x+68,y+28); ctx.font='bold 12px '+FONT; ctx.textAlign='left'; ctx.fillText('°C',x+70,y+28);
   ctx.fillStyle='#dfe5f2'; ctx.font='bold 11px '+FONT; ctx.textAlign='center'; ctx.fillText('Cup '+String.fromCharCode(65+i),x+46,y+43);
   ctx.fillStyle=COLORS[i]; ctx.fillRect(x+4,y+34,10,8);
 }
@@ -690,31 +753,32 @@ function drawBenchThermal(){
   g=ctx.createRadialGradient(W/2,H*.55,60,W/2,H*.55,420); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.5)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
   ctx.fillStyle=ironColor(19); ctx.fillRect(0,300,W,H-300); ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(0,300,W,2);
   for(i=0;i<n;i++){
-    cup=B.stations[i]; pos=benchPos(i,n); cup.T=tempAt(cup.cfg,CL.bench.t,T_ROOM);
+    cup=B.stations[i]; pos=benchPos(i,n); cup.T=tempAt(cup.cfg,Math.round(CL.bench.t*10)/10,T_ROOM);
+    if(CL.bench.t>0) cup.fill=1;
     surf=drawCupThermal(cup,pos.x,pos.yb,pos.s,env);
     ctx.fillStyle='#fff'; ctx.font='bold 14px '+FONT; ctx.textAlign='center'; ctx.fillText('Cup '+String.fromCharCode(65+i),pos.x,pos.yb+34);
     ctx.font='bold 13px '+FONT; ctx.fillStyle='rgba(255,255,255,.92)'; ctx.fillText('outside wall '+surf.toFixed(1)+' °C',pos.x,pos.yb+52);
-    ctx.fillText('drink '+Math.round(cup.T)+' °C',pos.x,pos.yb+68);
+    ctx.fillText('drink '+cup.T.toFixed(1)+' °C',pos.x,pos.yb+68);
   }
   drawIronLegend();
 }
 function drawIronLegend(){
-  var x=W-46, y=86, hh=300, i, g=ctx.createLinearGradient(0,y+hh,0,y);
-  for(i=0;i<IRON.length;i++) g.addColorStop(IRON[i][0]/72,IRON[i][1]);
+  var x=W-29, y=55, hh=220, i, g=ctx.createLinearGradient(0,y+hh,0,y);
+  for(i=0;i<IRON.length;i++) g.addColorStop((IRON[i][0]+20)/92,IRON[i][1]);
   ctx.fillStyle=g; ctx.fillRect(x,y,16,hh); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.strokeRect(x,y,16,hh);
   ctx.fillStyle='#fff'; ctx.font='bold 11px '+FONT; ctx.textAlign='right';
-  for(i=0;i<=70;i+=10){ ctx.fillText(String(i),x-4,y+hh-(i/72)*hh+4); }
-  ctx.textAlign='center'; ctx.fillText('°C',x+8,y-8); ctx.font='bold 12px '+FONT; ctx.textAlign='left'; ctx.fillText('THERMAL CAMERA',14,26);
+  for(i=-20;i<=70;i+=10){ ctx.fillText(String(i),x-4,y+hh-((i+20)/92)*hh+4); }
+  ctx.textAlign='center'; ctx.fillText('°C',x+8,y-8); ctx.font='bold 12px '+FONT; ctx.textAlign='left'; ctx.fillText('THERMAL CAMERA — MODEL ESTIMATE',14,26);
 }
 
 /* =====================================================================
    SCENE: SANDBOX (kitchen with a supply cart)
    ===================================================================== */
 var ZONES={
-  freezer:{ name:'freezer', amb:-10, slots:{ f0:{x:84,y:182}, f1:{x:170,y:182} } },
-  fridge: { name:'refrigerator', amb:4, slots:{ r0:{x:84,y:352}, r1:{x:170,y:352} } },
-  counter:{ name:'counter', amb:22, slots:{ c0:{x:285,y:404}, c1:{x:356,y:404}, c2:{x:427,y:404} } },
-  window: { name:'sunny window', amb:22, sun:true, slots:{ w0:{x:500,y:404}, w1:{x:571,y:404}, w2:{x:642,y:404} } }
+  freezer:{ name:'freezer', amb:-18, rh:.60, slots:{ f0:{x:84,y:182}, f1:{x:170,y:182} } },
+  fridge: { name:'refrigerator', amb:4, rh:.65, slots:{ r0:{x:84,y:352}, r1:{x:170,y:352} } },
+  counter:{ name:'counter', amb:22, rh:.50, slots:{ c0:{x:285,y:404}, c1:{x:356,y:404}, c2:{x:427,y:404} } },
+  window: { name:'sunny window', amb:22, rh:.50, sun:true, slots:{ w0:{x:500,y:404}, w1:{x:571,y:404}, w2:{x:642,y:404} } }
 };
 function zoneOfSlot(s){ var z; for(z in ZONES){ if(ZONES[z].slots[s]) return z; } return 'counter'; }
 function slotPos(s){ var z=zoneOfSlot(s); return ZONES[z].slots[s]; }
@@ -781,7 +845,7 @@ function staticSand(){
   ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fillRect(244,434,436,2);
   ctx.fillStyle='rgba(18,28,50,.55)'; rrect(CART.x,CART.y,CART.w,CART.h,8); ctx.fill(); ctx.strokeStyle='rgba(255,255,255,.25)'; ctx.lineWidth=1.5; ctx.stroke();
   ctx.fillStyle='rgba(255,255,255,.7)'; ctx.font='bold 10px '+FONT; ctx.textAlign='left'; ctx.fillText('SUPPLY CART: drag items onto cups, or tap them',CART.x+10,CART.y+11);
-  ctx.font='bold 13px '+FONT; ctx.fillStyle='#35607a'; ctx.fillText('FREEZER  -10 °C',30,80); ctx.fillStyle='#4a5560'; ctx.fillText('REFRIGERATOR  4 °C',30,222);
+  ctx.font='bold 13px '+FONT; ctx.fillStyle='#35607a'; ctx.fillText('FREEZER  -18 °C',30,80); ctx.fillStyle='#4a5560'; ctx.fillText('REFRIGERATOR  4 °C',30,222);
   ctx.fillStyle='#e8e0cc'; ctx.fillText('COUNTER  22 °C',256,424); ctx.fillStyle='#ffe9b0'; ctx.fillText('SUNNY WINDOW',534,424);
 }
 function drawTray(){
@@ -809,7 +873,7 @@ function drawSand(dt){
   order=SAND.cups.map(function(_,k){ return k; });
   order.sort(function(a,b){ return (S.drag&&S.drag.type==='cup'&&S.drag.i===a)?1:((S.drag&&S.drag.type==='cup'&&S.drag.i===b)?-1:0); });
   for(oi=0;oi<order.length;oi++){
-    i=order[oi]; c=SAND.cups[i]; z=zoneOfSlot(c.slot); env={ amb:ZONES[z].amb, zone:z };
+    i=order[oi]; c=SAND.cups[i]; z=zoneOfSlot(c.slot); env={ amb:ZONES[z].amb, zone:z, rh:ZONES[z].rh, sun:ZONES[z].sun };
     if(c.cfg.liquid && c.fill<1){ c.fill=Math.min(1,c.fill+dt*0.9); if(c.fill>=1 && c.cfg.lid) Snd.lid(); }
     var dragging=(S.drag&&S.drag.type==='cup'&&S.drag.i===i);
     if(!dragging){ var tp=slotPos(c.slot); c.px+=(tp.x-c.px)*Math.min(1,(dt||0.035)*10); c.py+=(tp.y-c.py)*Math.min(1,(dt||0.035)*10); }
@@ -840,8 +904,8 @@ function drawSand(dt){
 function drawSandChart(){
   var ser=[], i, cup, vals=[], ymin=0, ymax=30, xm=Math.max(20,Math.ceil(CL.sand.t/5)*5), q=SAND.cups[SAND.sel];
   SAND.cups.forEach(function(c){ if(c.cfg.liquid) (c.hist||[]).forEach(function(p){ vals.push(p[1]); }); });
-  if(vals.length){ ymin=Math.max(-10,Math.floor(Math.min.apply(null,vals)/10)*10); ymax=Math.ceil(Math.max.apply(null,vals)/10)*10; if(ymax-ymin<20) ymax=ymin+20; }
-  for(i=0;i<SAND.cups.length;i++){ cup=SAND.cups[i]; if(cup.cfg.liquid) ser.push({ pts:(cup.hist||[]).slice(), color:COLORS[i%COLORS.length], w:(i===SAND.sel)?3.4:1.6 }); }
+  if(vals.length){ ymin=Math.max(-20,Math.floor(Math.min.apply(null,vals)/10)*10); ymax=Math.ceil(Math.max.apply(null,vals)/10)*10; if(ymax-ymin<20) ymax=ymin+20; }
+  for(i=0;i<SAND.cups.length;i++){ cup=SAND.cups[i]; if(cup.cfg.liquid) ser.push({ pts:(cup.hist||[]).concat([[CL.sand.t,cup.T]]), color:COLORS[i%COLORS.length], w:(i===SAND.sel)?3.4:1.6 }); }
   ctx.fillStyle='rgba(0,0,0,.16)'; rrect(262,62,214,178,4); ctx.fill(); ctx.fillStyle='#fbfcfe'; rrect(258,58,214,178,4); ctx.fill(); ctx.strokeStyle='#9aa3b5'; ctx.lineWidth=4; ctx.stroke();
   plotGraph(ctx,258,58,214,150,ser,{ xmax:xm, xstep:(xm>20?10:5), ymin:ymin, ymax:ymax, ystep:10, left:34, top:8, bottom:28, fs:10 });
   ctx.fillStyle='#14213d'; ctx.font='bold 11px '+FONT; ctx.textAlign='left';
@@ -849,10 +913,11 @@ function drawSandChart(){
   ctx.fillText(txt.length>34?txt.slice(0,33)+'.':txt,266,224);
 }
 function drawTag(c,x,y,s,sel,i){
-  var g=geom(c.cfg.mat,s), ty=y-g.H-(c.cfg.lid?24:34), lab=c.cfg.liquid?(String(Math.round(c.T))+'°C'):'empty';
+  var g=geom(c.cfg.mat,s), ty=y-g.H-(c.cfg.lid?24:34), lab=c.cfg.liquid?(c.T.toFixed(1)+'°C'):'empty';
   ctx.font='bold 14px '+FONT; var w=ctx.measureText(lab).width+16;
   ctx.fillStyle='rgba(255,255,255,.95)'; rrect(x-w/2,ty-15,w,22,6); ctx.fill(); ctx.strokeStyle=sel?'#23458c':COLORS[i%COLORS.length]; ctx.lineWidth=sel?3:2; ctx.stroke();
   ctx.fillStyle='#14213d'; ctx.textAlign='center'; ctx.fillText(lab,x,ty+1);
+  if(c.cfg.liquid && c.ice>0){ var phase=c.ice>=.999?'Ice':Math.max(1,Math.round(c.ice*100))+'% ice'; ctx.font='bold 10px '+FONT; var pw=ctx.measureText(phase).width+8; ctx.fillStyle='#e6f5ff';rrect(x-pw/2,y+2,pw,15,4);ctx.fill();ctx.fillStyle='#162f5e';ctx.fillText(phase,x,y+13); }
 }
 function nearestSlot(x,y,onlyFree,off){
   var best=null, bd=95, z, s, p, d, by=y+off;
@@ -871,7 +936,7 @@ function cupAt(x,y){
   return -1;
 }
 function stepSand(dt){
-  var cl=CL.sand, lab, left, i, c, z, amb, light, st, rate, lh;
+  var cl=CL.sand, lab, left, i, c, z, st, lh;
   if(!cl.running) return;
   lab=Math.min(dt*cl.speed,Math.max(0,60-cl.t)); left=lab;
   while(left>1e-6){
@@ -879,8 +944,7 @@ function stepSand(dt){
     if(cl.stopAt5 && cl.t+st>=cl.next-1e-9){ st=cl.next-cl.t; }
     for(i=0;i<SAND.cups.length;i++){
       c=SAND.cups[i]; if(!c.cfg.liquid) continue;
-      z=zoneOfSlot(c.slot); amb=ZONES[z].amb; light=(ZONES[z].sun)?0.24*absorbOf(c.cfg):0; rate=rateOf(c.cfg);
-      c.T+=(-rate*(c.T-amb)+light)*st; if(c.T<0) c.T=0; if(c.T>100) c.T=100;
+      z=zoneOfSlot(c.slot); c.fill=1; advanceThermal(c,{amb:ZONES[z].amb,zone:z,rh:ZONES[z].rh,sun:ZONES[z].sun},st);
     }
     cl.t+=st; left-=st;
     for(i=0;i<SAND.cups.length;i++){ c=SAND.cups[i]; if(!c.cfg.liquid) continue; if(!c.hist) c.hist=[[cl.t,c.T]]; lh=c.hist[c.hist.length-1]; if(cl.t-lh[0]>=0.25-1e-9) c.hist.push([cl.t,c.T]); }
@@ -889,8 +953,7 @@ function stepSand(dt){
   if(cl.t>=60-1e-8){ cl.t=60; cl.running=false; syncRun(); }
 }
 function ZONEFX(){
-  ctx.fillStyle=ironColor(10); ctx.fillRect(22,62,208,136); ctx.fillStyle=ironColor(14); ctx.fillRect(22,204,208,158); ctx.fillStyle=ironColor(21); ctx.fillRect(244,0,436,404);
-  ctx.fillStyle=ironColor(40); ctx.beginPath(); ctx.moveTo(500,70); ctx.lineTo(650,70); ctx.lineTo(680,404); ctx.lineTo(500,404); ctx.closePath(); ctx.globalAlpha=.35; ctx.fill(); ctx.globalAlpha=1;
+  ctx.fillStyle=ironColor(ZONES.freezer.amb); ctx.fillRect(22,62,208,136); ctx.fillStyle=ironColor(ZONES.fridge.amb); ctx.fillRect(22,204,208,158); ctx.fillStyle=ironColor(21); ctx.fillRect(244,0,436,404);
   ctx.fillStyle=ironColor(21); ctx.fillRect(244,404,436,140); drawIronLegend();
 }
 
@@ -906,7 +969,7 @@ function applyItem(it,ci){
   SAND.sel=ci;
   if(it.kind==='lid'){ c.cfg.lid=!c.cfg.lid; Snd.lid(); say(c.cfg.lid?'Lid on.':'Lid off.'); }
   else if(it.kind==='wrap'){ c.cfg.wrap=(c.cfg.wrap===it.id)?'none':it.id; Snd.rustle(); say(c.cfg.wrap==='none'?'Wrap removed.':'Added a '+it.id+' wrap.'); }
-  else if(it.kind==='liquid'){ c.cfg.liquid=it.id; c.fill=0; c.T=startTemp(c.cfg); c.hist=[[CL.sand.t,c.T]]; c.steam=[]; Snd.pour(); say('Pouring '+it.id+' water.'); }
+  else if(it.kind==='liquid'){ c.cfg.liquid=it.id; c.fill=0; resetThermal(c); c.hist=[[CL.sand.t,c.T]]; c.steam=[]; Snd.pour(); say('Pouring '+it.id+' water.'); }
   syncSand();
 }
 function trayAt(p){ var i, it; for(i=0;i<TRAY.length;i++){ it=TRAY[i]; if(p.x>=it.x&&p.x<=it.x+it.w&&p.y>=it.y&&p.y<=it.y+it.h) return i; } return -1; }
@@ -925,7 +988,7 @@ function miniCup(mat){
   return c;
 }
 function builder(get,set,locked){
-  var wrap=h('div'), mats=h('div',{class:'mats'}), mb={}, wallB=[], lidB=[], liqB=[];
+  var wrap=h('div'), mats=h('div',{class:'mats'}), mb={}, wallB=[], lidB=[], strawB=[], liqB=[];
   ['plastic','paper','foam','metal'].forEach(function(m){
     var b=h('button',{class:'mat',type:'button','aria-label':MATNAME[m]}); b.appendChild(miniCup(m)); b.appendChild(h('div',{text:MATNAME[m]}));
     b.addEventListener('click',function(){ if(locked()) return; Snd.click(); set({mat:m}); refresh(); }); mb[m]=b; mats.appendChild(b);
@@ -938,12 +1001,14 @@ function builder(get,set,locked){
   wrap.appendChild(mats);
   wrap.appendChild(two(['Single wall','Double wall'],[1,2],'walls',wallB));
   wrap.appendChild(two(['No lid','Lid on'],[false,true],'lid',lidB));
-  wrap.appendChild(two(['Cold (6°C)','Hot (60°C)'],['cold','hot'],'liquid',liqB));
+  wrap.appendChild(two(['No straw','Straw'],[false,true],'straw',strawB));
+  wrap.appendChild(two(['Cold (6°C)','Hot (52°C)'],['cold','hot'],'liquid',liqB));
   function refresh(){
     var c=get(), lk=locked();
     Object.keys(mb).forEach(function(m){ mb[m].className='mat'+(c.mat===m?' on':''); mb[m].disabled=lk; });
     [1,2].forEach(function(v,i){ wallB[i].className='seg'+(c.walls===v?' on':''); wallB[i].disabled=lk; });
     [false,true].forEach(function(v,i){ lidB[i].className='seg'+(c.lid===v?' on':''); lidB[i].disabled=lk; });
+    [false,true].forEach(function(v,i){ strawB[i].className='seg'+(!!c.straw===v?' on':''); strawB[i].disabled=lk; });
     ['cold','hot'].forEach(function(v,i){ liqB[i].className='seg'+(c.liquid===v?' on':''); liqB[i].disabled=lk; });
   }
   wrap.refresh=refresh; refresh(); return wrap;
@@ -969,16 +1034,16 @@ function syncRun(){
   var cl=(S.tab===0)?CL.bench:CL.sand, ptxt=cl.running?'Pause':'Play', ttxt='Time: '+(Math.round(cl.t*10)/10)+' min';
   if(PR.play && PR.play._t!==ptxt){ PR.play._t=ptxt; PR.play.textContent=ptxt; PR.play.classList.toggle('run',!!cl.running); }
   if(PR.tm && PR.tm._t!==ttxt){ PR.tm._t=ttxt; PR.tm.textContent=ttxt; }
-  if(PR.step) PR.step.disabled=cl.t>=(S.tab===0?30:60); if(PR.play) PR.play.disabled=(S.tab!==0&&cl.t>=60);
+  if(PR.step) PR.step.disabled=cl.t>=(S.tab===0?benchMax():60); if(PR.play) PR.play.disabled=(S.tab!==0&&cl.t>=60);
   if(PR.slider && S.tab===0 && !PR.sliding){ PR.slider.value=String(cl.t); }
   if(PR.lockNote) PR.lockNote.hidden=!(S.tab===0 && CL.bench.t>0);
   if(PR.builder && S.tab===0) PR.builder.refresh();
 }
-function benchStepFn(){ var cl=CL.bench, target=Math.min(30,(Math.floor(cl.t/5+1e-6)+1)*5); cl.running=false; cl.animTo=target; syncRun(); }
+function benchStepFn(){ var cl=CL.bench, target=nextBenchTime(cl.t); cl.running=false; cl.animTo=target; syncRun(); }
 function fmtT(t){ return String(Math.round(t*10)/10); }
 function newTrial(msg){
-  var c=CL.bench; c.t=0; c.running=false; c.next=5; c.animTo=null; BENCH.log=[];
-  BENCH.stations.forEach(function(s2){ s2.T=startTemp(s2.cfg); s2.steam=[]; });
+  var c=CL.bench; c.t=0; c.running=false; c.next=nextBenchTime(0); c.animTo=null; BENCH.log=[];
+  BENCH.stations.forEach(function(s2){ resetThermal(s2); s2.steam=[]; });
   if(msg) say(msg); syncRun(); renderNotebook(true);
 }
 function benchEdit(o){
@@ -991,7 +1056,7 @@ function benchEdit(o){
   newTrial('You changed a cup. Time is back at 0.');
 }
 function recordReading(){
-  var t=Math.round(CL.bench.t*4)/4, row={ t:t, v:BENCH.stations.map(function(c){ return Math.round(tempAt(c.cfg,t,T_ROOM)); }) }, i;
+  var t=Math.round(CL.bench.t*10)/10, row={ t:t, v:BENCH.stations.map(function(c){ return tempAt(c.cfg,t,T_ROOM).toFixed(1); }) }, i;
   for(i=0;i<BENCH.log.length;i++){ if(Math.abs(BENCH.log[i].t-row.t)<1e-6){ BENCH.log[i]=row; row=null; break; } }
   if(row) BENCH.log.push(row);
   BENCH.log.sort(function(x,y){ return x.t-y.t; });
@@ -1002,16 +1067,16 @@ function buildBenchPanel(){
   panelStart(); PR={};
   for(k in PRESETS){ var o=h('option',{value:k,text:PRESETS[k].name}); if(k===BENCH.preset) o.selected=true; sel.appendChild(o); }
   sel.addEventListener('change',function(){ Snd.click(); loadPreset(sel.value); buildBenchPanel(); renderNotebook(true); });
-  panel.appendChild(grp('Pick a test',[sel,h('div',{class:'note',style:'margin-top:5px;font-weight:700',text:p.qs})],1));
+  panel.appendChild(grp('Pick a test',[sel,h('div',{class:'note',style:'margin-top:5px;font-weight:700',text:p.qs}),h('div',{class:'note',text:'400 mL per cup • 22°C room • '+benchMax()+' min'}),h('div',{class:'note',text:'Read at '+p.times.join(', ')+' min'})],1));
   /* run controls first, so they never scroll out of view */
-  var play=h('button',{class:'btn pri big',type:'button',text:'Play'}), step=h('button',{class:'btn',type:'button',text:'+5 min'}), rs=h('button',{class:'btn',type:'button',text:'Restart'}), tm=h('div',{class:'tm',style:'margin-bottom:3px'}), rec=h('button',{class:'btn',type:'button',text:'Record reading',style:'margin-top:4px;width:100%;min-height:34px'});
-  var sl=h('input',{type:'range',min:'0',max:'30',step:'0.5',value:String(CL.bench.t),class:'slider','aria-label':'Time in minutes'});
+  var play=h('button',{class:'btn pri big',type:'button',text:'Play'}), step=h('button',{class:'btn',type:'button',text:'Next'}), rs=h('button',{class:'btn',type:'button',text:'Restart'}), tm=h('div',{class:'tm',style:'margin-bottom:3px'}), rec=h('button',{class:'btn',type:'button',text:'Record reading',style:'margin-top:4px;width:100%;min-height:34px'});
+  var sl=h('input',{type:'range',min:'0',max:String(benchMax()),step:'0.1',value:String(CL.bench.t),class:'slider','aria-label':'Time in minutes'});
   PR.play=play; PR.tm=tm; PR.step=step; PR.slider=sl;
-  play.addEventListener('click',function(){ var c=CL.bench; if(c.t>=30){ c.t=0; c.next=5; } c.running=!c.running; c.animTo=null; if(c.running) Snd.start(); else Snd.click(); syncRun(); });
-  step.addEventListener('click',function(){ var c=CL.bench; if(c.t>=30) return; Snd.click(); benchStepFn(); });
+  play.addEventListener('click',function(){ var c=CL.bench; if(c.t>=benchMax()){ newTrial(); } c.running=!c.running; c.animTo=null; if(c.running) Snd.start(); else Snd.click(); syncRun(); });
+  step.addEventListener('click',function(){ var c=CL.bench; if(c.t>=benchMax()) return; Snd.click(); benchStepFn(); });
   rs.addEventListener('click',function(){ Snd.click(); newTrial(); BENCH.log=[]; });
   rec.addEventListener('click',recordReading);
-  sl.addEventListener('input',function(){ var c=CL.bench; PR.sliding=true; c.running=false; c.animTo=null; c.t=parseFloat(sl.value); c.next=Math.floor(c.t/5+1e-6)*5+5; syncRun(); });
+  sl.addEventListener('input',function(){ var c=CL.bench; PR.sliding=true; c.running=false; c.animTo=null; c.t=parseFloat(sl.value); c.next=nextBenchTime(c.t); syncRun(); });
   sl.addEventListener('change',function(){ PR.sliding=false; });
   panel.appendChild(grp('Run the test',[tm,h('div',{class:'row'},[play,step,rs]),sl,rec],2));
   /* cups */
@@ -1023,7 +1088,7 @@ function buildBenchPanel(){
   PR.builder=builder(function(){ return BENCH.stations[BENCH.sel].cfg; },benchEdit,function(){ return false; });
   var det=h('details',{class:'more inner'},[h('summary',{text:'Change this cup'}),PR.builder,h('div',{class:'row',style:'margin-top:6px;flex-wrap:nowrap'},[add,rm])]); if(BENCH.detOpen) det.setAttribute('open',''); det.addEventListener('toggle',function(){ BENCH.detOpen=det.open; if(det.open && det.getBoundingClientRect().bottom>panel.getBoundingClientRect().bottom){ panel.scrollTop+=Math.min(det.offsetHeight,Math.max(0,det.offsetTop+det.offsetHeight-panel.scrollTop-panel.clientHeight)); } });
   panel.appendChild(grp('The cups',[chips,PR.sellab,det],3));
-  var more=h('details',{class:'more'},[h('summary',{text:'More options'}),speedChips(function(){ return CL.bench; }),(function(){ var ck=h('input',{type:'checkbox'}); ck.checked=CL.bench.stopAt5; ck.addEventListener('change',function(){ CL.bench.stopAt5=ck.checked; Snd.click(); }); return h('label',{class:'chk'},[ck,'Pause every 5 minutes']); })(),
+  var more=h('details',{class:'more'},[h('summary',{text:'More options'}),speedChips(function(){ return CL.bench; }),(function(){ var ck=h('input',{type:'checkbox'}); ck.checked=CL.bench.stopAt5; ck.addEventListener('change',function(){ CL.bench.stopAt5=ck.checked; Snd.click(); }); return h('label',{class:'chk'},[ck,'Pause at reading times']); })(),
     (function(){ var b2=h('button',{class:'btn mini',type:'button',text:'Put the cups back to this test',style:'margin-top:8px;width:100%'}); b2.addEventListener('click',function(){ Snd.click(); loadPreset(BENCH.preset,true); buildBenchPanel(); renderNotebook(true); say('The cups are back to the test setup.'); }); return b2; })()]);
   panel.appendChild(more);
   syncRun();
@@ -1032,12 +1097,12 @@ function buildSandPanel(){
   panelStart(); PR={};
   PR.selinfo=h('div',{style:'font-weight:700;font-size:13px;min-height:34px'});
   var emp=h('button',{class:'btn',type:'button',text:'Empty cup'}), rem=h('button',{class:'btn',type:'button',text:'Remove cup'});
-  emp.addEventListener('click',function(){ var c=SAND.cups[SAND.sel]; if(c){ c.cfg.liquid=null; c.fill=0; c.T=T_ROOM; c.hist=[[CL.sand.t,c.T]]; c.steam=[]; Snd.thud(); say('The cup is empty.'); syncSand(); } });
+  emp.addEventListener('click',function(){ var c=SAND.cups[SAND.sel]; if(c){ c.cfg.liquid=null; c.fill=0; resetThermal(c); c.hist=[[CL.sand.t,c.T]]; c.steam=[]; Snd.thud(); say('The cup is empty.'); syncSand(); } });
   rem.addEventListener('click',function(){ if(SAND.sel>=0&&SAND.cups[SAND.sel]){ SAND.cups.splice(SAND.sel,1); SAND.sel=SAND.cups.length?0:-1; Snd.thud(); say('Cup removed.'); syncSand(); } });
   panel.appendChild(grp('Selected cup',[PR.selinfo,h('div',{class:'row',style:'margin-top:6px;flex-wrap:nowrap'},[emp,rem])],1));
   var dck=h('input',{type:'checkbox'}); dck.checked=SAND.dbl; dck.addEventListener('change',function(){ SAND.dbl=dck.checked; Snd.click(); });
-  panel.appendChild(grp('New cups',[h('label',{class:'chk',style:'margin-top:0'},[dck,'Make them double wall'])],2));
-  panel.appendChild(grp('Run time',runControls(function(){ return CL.sand; },{ max:60, stepFn:function(){ var c=CL.sand; c.running=true; c.stopAt5=true; c.next=Math.floor(c.t/5+1e-6)*5+5; syncRun(); }, restartFn:function(){ var c=CL.sand; c.t=0; c.running=false; c.next=5; SAND.cups.forEach(function(q){ q.T=startTemp(q.cfg); q.hist=[[0,q.T]]; q.steam=[]; }); syncRun(); } }).concat([speedChips(function(){ return CL.sand; })]),3));
+  panel.appendChild(grp('New cups',[h('label',{class:'chk',style:'margin-top:0'},[dck,'Make them double wall (air gap)'])],2));
+  panel.appendChild(grp('Run time',runControls(function(){ return CL.sand; },{ max:60, stepFn:function(){ var c=CL.sand; c.running=true; c.stopAt5=true; c.next=Math.floor(c.t/5+1e-6)*5+5; syncRun(); }, restartFn:function(){ var c=CL.sand; c.t=0; c.running=false; c.next=5; SAND.cups.forEach(function(q){ resetThermal(q); q.hist=[[0,q.T]]; q.steam=[]; }); syncRun(); } }).concat([speedChips(function(){ return CL.sand; })]),3));
   syncRun(); syncSand();
 }
 function syncSand(){
@@ -1072,7 +1137,7 @@ function renderNotebook(force){
   for(i=0;i<BENCH.stations.length;i++) html+='<th style="background:'+COLORS[i]+'">Cup '+String.fromCharCode(65+i)+'</th>';
   html+='</tr>';
   for(j=0;j<BENCH.log.length;j++){ row=BENCH.log[j]; html+='<tr><td><b>'+fmtT(row.t)+'</b></td>'; for(i=0;i<BENCH.stations.length;i++) html+='<td>'+(row.v[i]===undefined?'':row.v[i])+'</td>'; html+='</tr>'; }
-  el.insertAdjacentHTML('beforeend',html+'</table><div style="font-size:11px;margin-top:4px">Temperatures are in °C.</div>');
+  el.insertAdjacentHTML('beforeend',html+'</table><div style="font-size:11px;margin-top:4px">Temperatures are in °C. Readings use the displayed time in minutes (0.1 min).</div>');
 }
 function buildSchool(){
   var el=$('school'); el.innerHTML='';
@@ -1087,10 +1152,10 @@ function coachText(){
   if(S.msg && T<S.msg.until) return S.msg.text;
   if(S.tab===0){
     c=CL.bench;
-    if(c.t>=30) return 'Done! Drag the slider or press Play to watch again.';
+    if(c.t>=benchMax()) return 'Done! Record your final reading.';
     if(c.running||c.animTo!=null) return 'Watch the temperatures change.';
     if(c.t===0) return 'Press Play, or drag the slider.';
-    n=Math.round(c.t/5)*5; if(c.stopAt5 && Math.abs(c.t-n)<1e-6) return 'Stopped at '+n+' minutes. Record a reading or press Play.';
+    n=benchTimes().find(function(v){return Math.abs(c.t-v)<1e-6;}); if(n!==undefined) return 'Stopped at '+n+' min. Record reading, then Next.';
     return 'Press Play, or drag the slider.';
   }
   if(S.drag) return (S.drag.type==='item'&&S.drag.item.kind!=='cup')?'Drop it on a cup.':'Drop the cup on a spot in the kitchen.';
@@ -1183,11 +1248,11 @@ function frame(now){
   ctx=mainCtx; ctx.setTransform(K,0,0,K,0,0); ctx.clearRect(0,0,W,H);
   if(S.tab===0){
     cl=CL.bench;
-    if(cl.animTo!=null){ cl.t=Math.min(cl.animTo,cl.t+dt*14); if(cl.t>=cl.animTo-1e-6){ cl.t=cl.animTo; cl.animTo=null; cl.next=cl.t+5; Snd.chime(); flashT=1; } syncRun(); }
+    if(cl.animTo!=null){ cl.t=Math.min(cl.animTo,cl.t+dt*14); if(cl.t>=cl.animTo-1e-6){ cl.t=cl.animTo; cl.animTo=null; cl.next=nextBenchTime(cl.t); Snd.chime(); flashT=1; } syncRun(); }
     else if(cl.running){
-      lab=dt*cl.speed; cl.t=Math.min(30,cl.t+lab);
-      if(cl.stopAt5 && cl.t>=cl.next-1e-6){ cl.t=cl.next; cl.next+=5; cl.running=false; Snd.chime(); flashT=1; }
-      if(cl.t>=30){ cl.t=30; cl.running=false; }
+      lab=dt*cl.speed; cl.t=Math.min(benchMax(),cl.t+lab);
+      if(cl.stopAt5 && cl.t>=cl.next-1e-6){ cl.t=cl.next; cl.next=nextBenchTime(cl.t); cl.running=false; Snd.chime(); flashT=1; }
+      if(cl.t>=benchMax()){ cl.t=benchMax(); cl.running=false; }
       syncRun();
     }
     if(S.thermal) drawBenchThermal(); else drawBench(dt);
